@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>メモタイマー</title>
+    <style>
+        /* 基本的なスタイル */
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #6c757d;
+            --success-color: #28a745;
+            --danger-color: #dc3545;
+            --warning-color: #ffc107;
+            --light-color: #f8f9fa;
+            --dark-color: #343a40;
+            --background-color: #f0f4f8;
+            --font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--background-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        /* アプリ全体のコンテナ */
+        #app-container {
+            width: 100%;
+            max-width: 800px;
+            background-color: white;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            padding: 24px 32px;
+            box-sizing: border-box;
+        }
+
+        /* タイトル */
+        h1 {
+            text-align: center;
+            color: var(--dark-color);
+            font-size: clamp(2rem, 5vw, 2.5rem);
+            margin-top: 0;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        /* 時刻表示とコントロール */
+        #clock-container {
+            position: relative;
+            margin-bottom: 24px;
+        }
+        #clock-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        /* 現在時刻表示 */
+        #clock-display {
+            text-align: center;
+            font-size: clamp(2.2rem, 7.5vw, 3.3rem);
+            font-weight: bold;
+            color: var(--primary-color);
+            font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+            letter-spacing: 2px;
+        }
+        #clock-label{ font-weight:600; color: var(--secondary-color); }
+
+        #time-adjust-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .adjust-button {
+            background-color: var(--secondary-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .adjust-button:hover { background-color: #5a6268; }
+        .adjust-button:active { transform: scale(0.95); }
+
+        /* 24hトグル */
+        #display-controls { display:flex; align-items:center; justify-content:center; gap:12px; margin-top:8px; }
+        .toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.95em;
+            color: var(--dark-color);
+            user-select: none;
+        }
+        .toggle input { width: 18px; height: 18px; }
+
+        /* 入力エリア */
+        #input-area {
+            display: grid;
+            grid-template-columns: auto 2fr auto;
+            gap: 12px;
+            margin-bottom: 24px;
+            align-items: center;
+        }
+        @media (max-width: 600px) {
+            #input-area { grid-template-columns: 1fr; }
+            .time-input-group { width: 100%; box-sizing: border-box; }
+        }
+        .input-field {
+            border: 2px solid #ced4da;
+            border-radius: 8px;
+            padding: 14px;
+            font-size: 1.1em;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+        }
+        .time-input-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            border: 2px solid #ced4da;
+            border-radius: 8px;
+            padding: 0 8px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .time-input-group:focus-within {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+        }
+        .time-input-group select {
+            -webkit-appearance: none;
+            appearance: none;
+            border: none;
+            background: transparent;
+            padding: 14px 4px;
+            font-size: 1.1em;
+            cursor: pointer;
+        }
+        .time-input-group select:focus { outline: none; }
+        .time-input-group span { font-size: 1.2em; font-weight: bold; color: var(--secondary-color); }
+
+        .button {
+            padding: 14px 20px;
+            font-size: 1.1em;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+            font-weight: bold;
+        }
+        .button:active { transform: scale(0.97); }
+
+        #add-button { background-color: var(--success-color); white-space: nowrap; }
+        #add-button:hover { background-color: #218838; }
+
+        #control-button {
+            background-color: var(--primary-color);
+            width: 100%;
+            font-size: 1.5em;
+            padding: 18px;
+            margin-top: 16px;
+        }
+        #control-button:hover { background-color: #0056b3; }
+        #control-button.stop-mode { background-color: var(--danger-color); }
+        #control-button.stop-mode:hover { background-color: #c82333; }
+
+        #schedule-table { width: 100%; border-collapse: collapse; }
+        #schedule-table th, #schedule-table td { padding: 16px; text-align: left; font-size: 1.25em; border-bottom: 1px solid #dee2e6; }
+        #schedule-table th { background-color: var(--light-color); color: var(--dark-color); text-align: center; }
+        #schedule-table tr:last-child td { border-bottom: none; }
+        #schedule-table td:nth-child(1) { width: 180px; text-align: center; font-weight: bold; }
+        #schedule-table td:nth-child(3) { width: 80px; text-align: center; }
+
+        .highlight { background-color: #fff3cd !important; color: #3b3b00; font-weight: bold; transition: background-color 0.5s ease; }
+        .highlight td { border-top: 2px solid var(--warning-color); border-bottom: 2px solid var(--warning-color); }
+
+        .delete-button { background-color: var(--danger-color); font-size: 1em; padding: 8px 12px; }
+        .delete-button:hover { background-color: #c82333; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <h1><span>🕰️</span> メモタイマー</h1>
+
+        <div id="clock-container">
+            <div id="clock-row">
+                <span id="clock-label">現在時刻</span>
+                <div id="clock-display"></div>
+                <label class="toggle" title="時間の表示形式を切り替えます"><input type="checkbox" id="toggle-24h"> 24時間表示</label>
+            </div>
+            <div id="time-adjust-controls">
+                <button id="adjust-minus-btn" class="adjust-button">-1分</button>
+                <button id="adjust-plus-btn" class="adjust-button">+1分</button>
+            </div>
+        </div>
+
+        <div id="input-area">
+            <div class="time-input-group">
+                <select id="ampm-select" class="input-field-time"></select>
+                <select id="hour-select" class="input-field-time"></select>
+                <span>:</span>
+                <select id="minute-select" class="input-field-time"></select>
+            </div>
+            <input type="text" id="memo-input" class="input-field" placeholder="内容 (例: 給食の準備)">
+            <button id="add-button" class="button">追加</button>
+        </div>
+
+        <table id="schedule-table">
+            <thead>
+                <tr>
+                    <th>時間</th>
+                    <th>内容</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="schedule-body"></tbody>
+        </table>
+
+        <button id="control-button" class="button">▶ スタート</button>
+    </div>
+
+    <script>
+        const memoInput = document.getElementById('memo-input');
+        const addButton = document.getElementById('add-button');
+        const controlButton = document.getElementById('control-button');
+        const scheduleBody = document.getElementById('schedule-body');
+        const clockDisplay = document.getElementById('clock-display');
+        const ampmSelect = document.getElementById('ampm-select');
+        const hourSelect = document.getElementById('hour-select');
+        const minuteSelect = document.getElementById('minute-select');
+        const adjustPlusBtn = document.getElementById('adjust-plus-btn');
+        const adjustMinusBtn = document.getElementById('adjust-minus-btn');
+        const toggle24h = document.getElementById('toggle-24h');
+
+        let timerInterval = null;
+        let audioContext;
+        let schedules = [];
+        let timeOffsetInSeconds = 0; // 表示・判定用のオフセット（永続化対象外）
+        let use24Hour = false; // 永続化対象
+
+        // 分頭取りこぼし対策用：直近に確認した「調整後時刻の分キー」
+        let lastCheckedMinuteKey = null; // 例: "2025-09-03 14:07"
+        const lastAlarmedKeyById = new Map(); // id -> 'YYYY-MM-DD HH:MM'
+
+        /* -------------------- ユーティリティ -------------------- */
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const getAdjustedDate = () => new Date(Date.now() + timeOffsetInSeconds * 1000);
+        const minuteKeyFromDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+
+        const formatClock = (date) => {
+            const h = date.getHours();
+            const m = pad2(date.getMinutes());
+            if (use24Hour) {
+                return `${pad2(h)}:${m}`;
+            } else {
+                const ampm = h >= 12 ? '午後' : '午前';
+                let h12 = h % 12; h12 = h12 ? h12 : 12;
+                return `${ampm} ${String(h12).padStart(2, ' ')}:${m}`;
+            }
+        };
+
+        const formatTime24Hour = (time24) => time24 || '';// 'HH:MM'
+        const formatTime12Hour = (time24) => {
+            if (!time24) return '';
+            const [hours24, minutes] = time24.split(':');
+            let hours = parseInt(hours24, 10);
+            const ampm = hours >= 12 ? '午後' : '午前';
+            hours = hours % 12; hours = hours ? hours : 12;
+            return `${ampm} ${hours}:${minutes}`;
+        };
+        const formatListTime = (time24) => use24Hour ? formatTime24Hour(time24) : formatTime12Hour(time24);
+
+        /* -------------------- 時計描画 -------------------- */
+        const updateClock = () => {
+            clockDisplay.textContent = formatClock(getAdjustedDate());
+        };
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        /* -------------------- 入力UIの構築 -------------------- */
+        const rebuildMinuteOptions = () => {
+            minuteSelect.innerHTML = '';
+            for (let i = 0; i < 60; i++) minuteSelect.innerHTML += `<option value="${pad2(i)}">${pad2(i)}</option>`;
+        };
+        const rebuildHourOptions = () => {
+            hourSelect.innerHTML = '';
+            if (use24Hour) {
+                for (let i = 0; i < 24; i++) hourSelect.innerHTML += `<option value="${pad2(i)}">${pad2(i)}</option>`;
+            } else {
+                for (let i = 1; i <= 12; i++) hourSelect.innerHTML += `<option value="${i}">${i}</option>`;
+            }
+        };
+        const rebuildAmPmOptions = () => {
+            ampmSelect.innerHTML = `<option value="am">午前</option><option value="pm">午後</option>`;
+            ampmSelect.classList.toggle('hidden', use24Hour);
+        };
+        const setupTimeInputs = () => {
+            // 現在時刻+5分をデフォルトに
+            const now = getAdjustedDate();
+            now.setMinutes(now.getMinutes() + 5);
+            const h24 = now.getHours();
+            const m = pad2(now.getMinutes());
+
+            rebuildAmPmOptions();
+            rebuildHourOptions();
+            rebuildMinuteOptions();
+
+            if (use24Hour) {
+                hourSelect.value = pad2(h24);
+            } else {
+                ampmSelect.value = (h24 >= 12) ? 'pm' : 'am';
+                let h12 = h24 % 12; if (h12 === 0) h12 = 12;
+                hourSelect.value = String(h12);
+            }
+            minuteSelect.value = m;
+        };
+
+        /* -------------------- スケジュール描画＆永続化 -------------------- */
+        const STORAGE_KEYS = {
+            schedules: 'memoTimer.schedules',
+            use24Hour: 'memoTimer.use24Hour',
+        };
+        const saveSchedules = () => {
+            try { localStorage.setItem(STORAGE_KEYS.schedules, JSON.stringify(schedules)); } catch(e) {}
+        };
+        const loadSchedules = () => {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.schedules);
+                if (raw) {
+                    const arr = JSON.parse(raw);
+                    if (Array.isArray(arr)) schedules = arr;
+                } else {
+                    // 初期データ（初回のみ）
+                    schedules = [
+                        { id: Date.now() + 1, time: '09:00', memo: '朝の会' },
+                        { id: Date.now() + 2, time: '12:00', memo: 'いただきます' },
+                        { id: Date.now() + 3, time: '12:30', memo: 'おかわりタイム' },
+                        { id: Date.now() + 4, time: '14:45', memo: '帰りの会' },
+                    ];
+                    saveSchedules();
+                }
+            } catch(e) {}
+        };
+        const saveUse24Hour = () => { try { localStorage.setItem(STORAGE_KEYS.use24Hour, use24Hour ? '1' : '0'); } catch(e) {} };
+        const loadUse24Hour = () => {
+            try { use24Hour = localStorage.getItem(STORAGE_KEYS.use24Hour) === '1'; } catch(e) { use24Hour = false; }
+            toggle24h.checked = use24Hour;
+        };
+
+        const renderSchedules = () => {
+            scheduleBody.innerHTML = '';
+            schedules.sort((a, b) => a.time.localeCompare(b.time));
+            schedules.forEach((schedule) => {
+                const row = document.createElement('tr');
+                row.dataset.id = schedule.id;
+                const timeCell = document.createElement('td');
+                timeCell.textContent = formatListTime(schedule.time);
+                const memoCell = document.createElement('td');
+                memoCell.textContent = schedule.memo;
+                const actionCell = document.createElement('td');
+                const deleteButton = document.createElement('button');
+                deleteButton.textContent = '削除';
+                deleteButton.className = 'button delete-button';
+                deleteButton.onclick = () => {
+                    schedules = schedules.filter(s => s.id !== schedule.id);
+                    saveSchedules();
+                    renderSchedules();
+                };
+                actionCell.appendChild(deleteButton);
+                row.appendChild(timeCell);
+                row.appendChild(memoCell);
+                row.appendChild(actionCell);
+                scheduleBody.appendChild(row);
+            });
+            highlightLastPassed();
+        };
+
+        /* -------------------- サウンド -------------------- */
+        const playAlarm = () => {
+            if (!audioContext) return;
+            const now = audioContext.currentTime;
+            const playNote = (freq, startTime, duration = 1.2) => {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                osc.connect(gain); gain.connect(audioContext.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, startTime);
+                gain.gain.setValueAtTime(0, startTime);
+                gain.gain.linearRampToValueAtTime(0.5, startTime + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+                osc.start(startTime); osc.stop(startTime + duration);
+            };
+            playNote(783.99, now);
+            playNote(523.25, now + 0.45);
+            // 可能なら軽いバイブ（対応端末のみ）
+            if (navigator.vibrate) navigator.vibrate(120);
+        };
+
+        /* -------------------- 追加・入力 -------------------- */
+        addButton.addEventListener('click', () => {
+            let hour24;
+            const minute = minuteSelect.value;
+            const memo = memoInput.value.trim();
+            if (use24Hour) {
+                hour24 = parseInt(hourSelect.value, 10);
+            } else {
+                let h12 = parseInt(hourSelect.value, 10);
+                const ampm = ampmSelect.value;
+                hour24 = (ampm === 'pm') ? (h12 % 12) + 12 : (h12 % 12);
+            }
+            const time = `${pad2(hour24)}:${minute}`;
+            if (memo) {
+                schedules.push({ id: Date.now() + Math.floor(Math.random()*1000), time, memo });
+                saveSchedules();
+                renderSchedules();
+                memoInput.value = '';
+                memoInput.focus();
+            } else {
+                alert('内容を入力してください。');
+            }
+        });
+        memoInput.addEventListener('keypress', (event) => { if (event.key === 'Enter') addButton.click(); });
+
+        /* -------------------- ハイライト -------------------- */
+        const highlightLastPassed = () => {
+            const adjusted = getAdjustedDate();
+            const currentTime = `${pad2(adjusted.getHours())}:${pad2(adjusted.getMinutes())}`;
+            document.querySelectorAll('#schedule-body tr').forEach(row => row.classList.remove('highlight'));
+
+            let lastPassed = null;
+            for (const s of schedules) {
+                if (s.time <= currentTime) lastPassed = s; else break;
+            }
+            if (lastPassed) {
+                const row = document.querySelector(`tr[data-id='${lastPassed.id}']`);
+                if (row) row.classList.add('highlight');
+            }
+        };
+
+        /* -------------------- 分頭取りこぼし防止ロジック -------------------- */
+        const triggerMinuteIfNeeded = (minuteKey) => {
+            // minuteKey: 'YYYY-MM-DD HH:MM'
+            const hhmm = minuteKey.slice(-5); // HH:MM
+            // 同時刻のスケジュールを順に鳴動（重複防止）
+            for (const s of schedules) {
+                if (s.time === hhmm) {
+                    if (lastAlarmedKeyById.get(s.id) !== minuteKey) {
+                        lastAlarmedKeyById.set(s.id, minuteKey);
+                        playAlarm();
+                    }
+                }
+            }
+        };
+
+        const tick = () => {
+            const now = getAdjustedDate();
+            const currentKey = minuteKeyFromDate(now);
+            // 分が変わった/大量にスキップした場合も全ての分を走査
+            if (lastCheckedMinuteKey === null) {
+                lastCheckedMinuteKey = currentKey;
+            } else if (currentKey !== lastCheckedMinuteKey) {
+                // last -> current の各分を順に処理（最大30分分に制限）
+                const from = new Date(now.getTime());
+                // fromを lastCheckedMinuteKey に合わせる
+                const [dPart, tPart] = lastCheckedMinuteKey.split(' ');
+                const [Y, M, D] = dPart.split('-').map(n=>parseInt(n,10));
+                const [h, m] = tPart.split(':').map(n=>parseInt(n,10));
+                from.setFullYear(Y); from.setMonth(M-1); from.setDate(D); from.setHours(h); from.setMinutes(m); from.setSeconds(0); from.setMilliseconds(0);
+
+                // 1分ずつ進めて currentKey まで処理
+                let steps = 0; const MAX_STEPS = 30; // 安全制限（30分）
+                while (true) {
+                    from.setMinutes(from.getMinutes() + 1);
+                    const stepKey = minuteKeyFromDate(from);
+                    triggerMinuteIfNeeded(stepKey);
+                    steps++;
+                    if (stepKey === currentKey || steps >= MAX_STEPS) break;
+                }
+                lastCheckedMinuteKey = currentKey;
+            }
+
+            // 見た目のハイライトは毎秒更新
+            highlightLastPassed();
+        };
+
+        controlButton.addEventListener('click', () => {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                controlButton.textContent = '▶ スタート';
+                controlButton.classList.remove('stop-mode');
+                document.querySelector('#schedule-body tr.highlight')?.classList.remove('highlight');
+            } else {
+                if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                // 初回起動時に現在分を記録
+                lastCheckedMinuteKey = minuteKeyFromDate(getAdjustedDate());
+                tick();
+                timerInterval = setInterval(tick, 1000);
+                controlButton.textContent = '■ ストップ';
+                controlButton.classList.add('stop-mode');
+            }
+        });
+
+        // タブ復帰で即チェック（取りこぼし低減）
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && timerInterval) tick();
+        });
+
+        /* -------------------- 24時間表記トグル -------------------- */
+        toggle24h.addEventListener('change', () => {
+            use24Hour = !!toggle24h.checked;
+            saveUse24Hour();
+            updateClock();
+            setupTimeInputs(); // 入力欄も切り替え
+            renderSchedules();
+        });
+
+        /* -------------------- 時刻調整（±1分） -------------------- */
+        adjustPlusBtn.addEventListener('click', () => { timeOffsetInSeconds += 60; updateClock(); highlightLastPassed(); });
+        adjustMinusBtn.addEventListener('click', () => { timeOffsetInSeconds -= 60; updateClock(); highlightLastPassed(); });
+
+        /* -------------------- 初期ロード -------------------- */
+        loadUse24Hour();
+        setupTimeInputs();
+        loadSchedules();
+        renderSchedules();
+    </script>
+</body>
+</html>
